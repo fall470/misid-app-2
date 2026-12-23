@@ -1,0 +1,15 @@
+name: Hello World
+
+# Se déclenche à chaque push sur le dépôt (et manuellement depuis l'onglet Actions)
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  dire-bonjour:
+    # Utilise une machine virtuelle Linux légère
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Afficher Hello World
+        run: echo "Hello World"

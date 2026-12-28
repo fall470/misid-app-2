@@ -10,18 +10,15 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        java: [ '17', '21' ]
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
 
-      - name: Installer Java ${{ matrix.java }}
+      - name: Installer Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ matrix.java }}
+          java-version: '21'
           cache: maven
 
       - name: Compiler, tester, empaqueter
@@ -31,14 +28,43 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rapports-tests-java${{ matrix.java }}
+          name: rapports-tests
           path: target/surefire-reports/
 
       - name: Garder le JAR
         uses: actions/upload-artifact@v4
         with:
-          name: misid-app-jar-java${{ matrix.java }}
+          name: misid-app-jar
           path: target/misid-app.jar
 
       - name: Résumé
-        run: echo "### Build ${{ github.run_number }} (Java ${{ matrix.java }}) — JAR prêt" >> $GITHUB_STEP_SUMMARY
+        run: echo "### Build ${{ github.run_number }} — JAR prêt (commit ${{ github.sha }})" >> $GITHUB_STEP_SUMMARY
+
+  docker:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Récupérer le JAR compilé
+        uses: actions/download-artifact@v4
+        with:
+          name: misid-app-jar
+          path: target/
+
+      - name: Connexion à Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Construire et pousser l'image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/misid-app:latest
+            ${{ vars.DOCKERHUB_USERNAME }}/misid-app:${{ github.run_number }}
